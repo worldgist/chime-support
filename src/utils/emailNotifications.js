@@ -54,6 +54,13 @@ export function mapEmailSettings(row) {
     chatMessages: false,
     kycPending: row.kyc_pending,
     kycDecisions: row.kyc_decisions,
+    smtpEnabled: Boolean(row.smtp_enabled),
+    smtpHost: row.smtp_host || '',
+    smtpPort: row.smtp_port || 587,
+    smtpUsername: row.smtp_username || '',
+    smtpFrom: row.smtp_from || 'Chime <support@chaincola.com>',
+    smtpSecure: Boolean(row.smtp_secure),
+    smtpPasswordSet: Boolean(row.smtp_password_set),
   }
 }
 
@@ -126,6 +133,21 @@ export async function saveEmailSettings(settings) {
     .single()
   if (error) throw error
   return mapEmailSettings(data)
+}
+
+export async function saveSmtpSettings(settings) {
+  const { data, error } = await supabase.rpc('save_email_smtp_settings', {
+    p_host: settings.host,
+    p_port: Number(settings.port),
+    p_username: settings.username,
+    p_password: settings.password || '',
+    p_from: settings.from,
+    p_secure: Boolean(settings.secure),
+    p_enabled: Boolean(settings.enabled),
+  })
+  if (error) throw error
+  if (data !== true) throw new Error('Could not save SMTP settings.')
+  return true
 }
 
 function toRow(email, audience) {

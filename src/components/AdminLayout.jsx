@@ -5,13 +5,14 @@ import { useChat } from '../context/ChatContext'
 import { useKyc } from '../context/KycContext'
 import { useNotifications } from '../context/NotificationContext'
 import { LogoutIcon, MailIcon } from './icons'
-import { IconBell, IconMenu, IconSearch, IconShield, IconTicket, IconUsers } from './adminIcons'
+import { IconBell, IconGear, IconMenu, IconSearch, IconShield, IconTicket, IconUsers } from './adminIcons'
 
 const MAIN_LINKS = [
   { to: '/admin/users', label: 'Users', icon: <IconUsers /> },
   { to: '/admin/tickets', label: 'Support Tickets', icon: <IconTicket /> },
   { to: '/admin/kyc', label: 'KYC Management', icon: <IconShield /> },
   { to: '/admin/notifications', label: 'Email Delivery', icon: <MailIcon /> },
+  { to: '/admin/smtp', label: 'SMTP Configuration', icon: <IconGear /> },
 ]
 
 function initials(name = 'AU') {

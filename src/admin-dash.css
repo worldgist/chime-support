@@ -1211,6 +1211,71 @@ select.status-badge {
   grid-column: 1 / -1;
 }
 
+.smtp-config-card {
+  padding: 20px 22px;
+}
+
+.smtp-config-card .card-head {
+  margin-bottom: 16px;
+}
+
+.smtp-enable,
+.smtp-secure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.smtp-enable input,
+.smtp-secure input {
+  width: auto;
+  accent-color: #16a34a;
+}
+
+.smtp-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.smtp-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.smtp-fields input {
+  border: 1px solid var(--dash-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.smtp-fields .smtp-secure {
+  flex-direction: row;
+  align-items: center;
+  align-self: end;
+  min-height: 44px;
+}
+
+.smtp-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.smtp-actions small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .message-preview {
   display: flex;
   flex-direction: column;
@@ -1429,6 +1494,10 @@ select.status-badge {
   .merge-fields,
   .email-link-fields {
     grid-template-columns: 1fr;
+  }
+
+  .smtp-fields {
+    grid-template-columns: 1fr 1fr;
   }
 
   .email-frame-doc {

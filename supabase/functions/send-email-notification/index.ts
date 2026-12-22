@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import nodemailer from 'npm:nodemailer@7.0.11'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -138,9 +139,6 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceKey = serviceRoleKey()
 
-  if (!resendKey) {
-    return json({ error: 'RESEND_API_KEY is not set in Supabase secrets.' }, 500)
-  }
   if (!supabaseUrl || !serviceKey) {
     return json({ error: 'Supabase service credentials are missing.' }, 500)
   }
@@ -172,12 +170,21 @@ Deno.serve(async (req) => {
     return json({ ok: true, skipped: true, id: notification.resend_id })
   }
 
+  const { data: smtpConfig } = await supabase.rpc('get_email_smtp_config')
+
   const listed = uniqueEmails([
     ...(notification.recipients || []).map((item) => (typeof item === 'string' ? item : item?.email)),
     ...(String(notification.to_label || '').split(',')),
   ])
 
   let recipients = listed
+  if (notification.direction === 'out' && notification.to_all && recipients.length === 0) {
+    const { data: users } = await supabase
+      .from('workspace_users')
+      .select('email')
+      .eq('status', 'active')
+    recipients = uniqueEmails((users || []).map((item) => item.email))
+  }
   if (notification.direction !== 'out' && notification.audience !== 'customer') {
     const { data: settings } = await supabase.from('email_settings').select('recipient').eq('id', 1).maybeSingle()
     recipients = uniqueEmails([settings?.recipient, ...listed])
@@ -212,14 +219,47 @@ Deno.serve(async (req) => {
   }
 
   async function sendViaResend(chunk, subject, body) {
+    const smtpEnabled = Boolean(smtpConfig?.enabled)
     const mail = {
-      from,
+      from: smtpEnabled ? String(smtpConfig?.from || from) : from,
+      reply_to: 'support@chaincola.com',
       to: chunk[0],
       subject,
       text: toText(body) || subject,
       html: toHtml(subject, body),
     }
     if (chunk.length > 1) mail.bcc = chunk.slice(1)
+
+    if (smtpEnabled) {
+      if (!smtpConfig?.host) throw new Error('SMTP host is not configured.')
+      if (!smtpConfig?.password) throw new Error('SMTP password is not configured.')
+      const transporter = nodemailer.createTransport({
+        host: smtpConfig.host,
+        port: Number(smtpConfig.port) || 587,
+        secure: Boolean(smtpConfig.secure),
+        auth: {
+          user: smtpConfig.username,
+          pass: smtpConfig.password,
+        },
+      })
+      const info = await transporter.sendMail({
+        from: mail.from,
+        to: mail.to,
+        bcc: chunk.length > 1 ? chunk.slice(1) : undefined,
+        replyTo: 'support@chaincola.com',
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+      })
+      return {
+        res: { ok: true },
+        data: { id: info?.messageId || null },
+      }
+    }
+
+    if (!resendKey) {
+      throw new Error('RESEND_API_KEY is not set in Supabase secrets.')
+    }
 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -239,7 +279,8 @@ Deno.serve(async (req) => {
     .eq('id', notificationId)
 
   const needsPersonalize = /\{\{(first_name|user_name)\}\}/.test(`${notification.subject}\n${notification.body}`)
-  const jobs = needsPersonalize
+  const sendIndividually = needsPersonalize || notification.to_all
+  const jobs = sendIndividually
     ? recipients.map((email) => {
         const vars = varsForEmail(email)
         return {
@@ -262,7 +303,23 @@ Deno.serve(async (req) => {
 
   const ids = []
   for (const job of jobs) {
-    const { res, data } = await sendViaResend(job.chunk, job.subject, job.body)
+    let res
+    let data
+    try {
+      const result = await sendViaResend(job.chunk, job.subject, job.body)
+      res = result.res
+      data = result.data
+    } catch (sendError) {
+      const finalMessage = sendError?.message || 'SMTP delivery failed.'
+      await supabase
+        .from('email_notifications')
+        .update({
+          delivery_status: 'failed',
+          delivery_error: String(finalMessage),
+        })
+        .eq('id', notificationId)
+      return json({ error: finalMessage }, 502)
+    }
     if (!res.ok) {
       const finalMessage = data?.message || data?.error || 'Resend rejected the email.'
       await supabase

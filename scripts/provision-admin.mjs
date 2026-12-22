@@ -19,7 +19,7 @@ const { data: created, error: createError } = await supabase.auth.admin.createUs
   email,
   password,
   email_confirm: true,
-  user_metadata: { full_name: name, role: 'super_admin' },
+  user_metadata: { full_name: name, role: 'admin' },
 })
 
 let user = created?.user
@@ -43,7 +43,7 @@ if (createError) {
   const { error: updateError } = await supabase.auth.admin.updateUserById(user.id, {
     password,
     email_confirm: true,
-    user_metadata: { full_name: name, role: 'super_admin' },
+    user_metadata: { full_name: name, role: 'admin' },
   })
   if (updateError) {
     console.error(updateError.message)
@@ -55,11 +55,28 @@ const { error: upsertError } = await supabase.from('admin_users').upsert({
   id: user.id,
   email: email.toLowerCase(),
   name,
-  role: 'super_admin',
+  role: 'admin',
 })
 
 if (upsertError) {
   console.error(upsertError.message)
+  process.exit(1)
+}
+
+const { error: workspaceError } = await supabase.from('workspace_users').upsert(
+  {
+    name,
+    email: email.toLowerCase(),
+    role: 'admin',
+    status: 'active',
+    source: 'admin',
+    admin_user_id: user.id,
+  },
+  { onConflict: 'email' },
+)
+
+if (workspaceError) {
+  console.error(workspaceError.message)
   process.exit(1)
 }
 

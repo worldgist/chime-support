@@ -10,6 +10,7 @@ import AdminLogin from './pages/AdminLogin'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminKyc from './pages/AdminKyc'
 import AdminNotifications from './pages/AdminNotifications'
+import AdminSmtp from './pages/AdminSmtp'
 import AdminCreateEmail from './pages/AdminCreateEmail'
 import AdminUsers from './pages/AdminUsers'
 import VerifyPage from './pages/VerifyPage'
@@ -37,6 +38,7 @@ export default function App() {
                 <Route path="/admin/kyc" element={<AdminKyc />} />
                 <Route path="/admin/notifications" element={<AdminNotifications />} />
                 <Route path="/admin/notifications/create" element={<AdminCreateEmail />} />
+                <Route path="/admin/smtp" element={<AdminSmtp />} />
                 <Route path="/admin/users" element={<AdminUsers />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

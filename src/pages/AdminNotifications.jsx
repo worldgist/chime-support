@@ -234,7 +234,16 @@ export default function AdminNotifications() {
   const { conversations } = useChat()
   const { cases } = useKyc()
   const { users: directory } = useUsers()
-  const { emails, templates, sendToUsers, retryDelivery, upsertTemplate, loading, error: loadError, usingSupabase } = useNotifications()
+  const {
+    emails,
+    templates,
+    sendToUsers,
+    retryDelivery,
+    upsertTemplate,
+    loading,
+    error: loadError,
+    usingSupabase,
+  } = useNotifications()
   const [params] = useSearchParams()
   const presetEmail = String(params.get('email') || '').trim().toLowerCase()
 

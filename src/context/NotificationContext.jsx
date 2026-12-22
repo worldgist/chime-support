@@ -21,6 +21,7 @@ import {
   markEmailRead,
   saveEmailSettings,
   saveEmailTemplate,
+  saveSmtpSettings,
 } from '../utils/emailNotifications'
 
 const NotificationContext = createContext(null)
@@ -35,6 +36,13 @@ const defaultSettings = {
   chatMessages: false,
   kycPending: true,
   kycDecisions: true,
+  smtpEnabled: false,
+  smtpHost: '',
+  smtpPort: 587,
+  smtpUsername: '',
+  smtpFrom: 'Chime <support@chaincola.com>',
+  smtpSecure: false,
+  smtpPasswordSet: false,
 }
 
 function loadJson(key, fallback) {
@@ -283,16 +291,23 @@ export function NotificationProvider({ children }) {
     const trimmedSubject = applyEmailMerge(String(subject || '').trim(), merge, { keep: keepPersonal })
     const trimmedBody = applyEmailMerge(String(body || '').trim(), merge, { keep: keepPersonal })
     if (!trimmedSubject || !trimmedBody) return null
-    if (!toAll && recipients.length === 0) return null
+    const deliverableRecipients = recipients.filter((item) => {
+      const email = String(item?.email || '').trim().toLowerCase()
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    }).map((item) => ({
+      name: String(item?.name || '').trim(),
+      email: String(item.email).trim().toLowerCase(),
+    }))
+    if (!toAll && deliverableRecipients.length === 0) return null
 
-    const toLabel = toAll ? 'All customers' : recipients.map((item) => item.email).join(', ')
+    const toLabel = toAll ? 'All customers' : deliverableRecipients.map((item) => item.email).join(', ')
     const sent = {
       id: `mail-${Date.now()}`,
       type: 'outbound',
       direction: 'out',
       from: `${fromName} <${FROM_EMAIL}>`,
       to: toLabel,
-      recipients,
+      recipients: deliverableRecipients,
       toAll,
       subject: trimmedSubject,
       preview: trimmedBody.slice(0, 90),
@@ -392,6 +407,26 @@ export function NotificationProvider({ children }) {
     }
   }
 
+  async function updateSmtpSettings(patch) {
+    if (!supabase) return { ok: false, error: 'Connect Supabase to configure SMTP.' }
+    try {
+      await saveSmtpSettings(patch)
+      setSettings((current) => ({
+        ...current,
+        smtpEnabled: Boolean(patch.enabled),
+        smtpHost: String(patch.host || '').trim(),
+        smtpPort: Number(patch.port) || 587,
+        smtpUsername: String(patch.username || '').trim(),
+        smtpFrom: String(patch.from || '').trim(),
+        smtpSecure: Boolean(patch.secure),
+        smtpPasswordSet: Boolean(patch.password) || current.smtpPasswordSet,
+      }))
+      return { ok: true }
+    } catch (smtpError) {
+      return { ok: false, error: smtpError.message || 'Could not save SMTP settings.' }
+    }
+  }
+
   async function upsertTemplate(template) {
     if (supabase) {
       try {
@@ -459,6 +494,7 @@ export function NotificationProvider({ children }) {
       retryDelivery,
       removeEmail,
       updateSettings,
+      updateSmtpSettings,
       upsertTemplate,
       removeTemplate,
       toggleTemplateStatus,
